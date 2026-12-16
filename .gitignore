@@ -1,0 +1,17 @@
+# Keep restricted materials and secrets out of version control.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+.aws/
+books/
+corpus/
+corpus_raw/
+private_work/
+student_data/
+_archive_deepseek_v1/
+*.sqlite
+*.sqlite3
+.DS_Store

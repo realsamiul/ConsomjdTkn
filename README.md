@@ -1,5 +1,10 @@
 # ConsomjdTkn — README
 
+
+> **Repository map (updated 2026-12-17):** This private repository now also holds the founder's [essay, grammar and counseling books](EssaysGrammarCounselorBooks/), the [first-attempt logs and lessons](04-first-attempt/), and a separate [founder vision and its evolution](05-founder-vision/). The book folder includes two historical conversation documents as well as books. The earlier research and architecture files below remain the current research snapshot; their recommendations are candidates, not a mandate to adopt every previous decision.
+>
+> The original text below describes what the December 16 research pass had inspected **at that time**. Books and first-attempt records were added afterward; their presence here does not mean that pass inspected them or verified rights to every use. The complete original EruditeWriter ZIP and its extracted contents are preserved in the private archive linked from the first-attempt folder.
+
 **Updated:** 2026-12-16 • **Status:** research and architecture recommendation complete for this first pass; implementation, data processing and final provider selection await founder approval.
 
 ## Purpose

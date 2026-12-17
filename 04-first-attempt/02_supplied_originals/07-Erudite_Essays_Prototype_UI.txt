@@ -1,0 +1,1701 @@
+import React, { useState, useMemo } from "react";
+import {
+  BookOpen,
+  Compass,
+  ExternalLink,
+  ShieldAlert,
+  CheckCircle2,
+  Send,
+  ArrowRight,
+  Layers,
+  FileText,
+  X,
+  Info,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
+  AlertTriangle,
+  Scale,
+  Lightbulb,
+  RotateCcw,
+} from "lucide-react";
+
+/**
+ * Erudite Essays — Mobile-First Starter Packet & Angle/Outline Planner (v3.3.1)
+ *
+ * Dual-mode component:
+ *  - Preview mode (liveApi={false}, default): runs the exact v3.3.1 SQL retrieval
+ *    (Q1/Q1b + direction-agnostic Twin + Q2 + deduplicated Q3a/Q3b) and safety guards
+ *    (Disqualified Programs, No-Ghostwriting, Negation-Scoped Outcome Promise) locally
+ *    against verified Track 1 public records so it works immediately with zero backend.
+ *  - Production mode (<EruditeEssaysApp liveApi={true} /> in Next.js web/src/app/page.tsx):
+ *    calls /api/packet, /api/planner, and /api/leads backed by Neon Postgres + DeepSeek V4.1 Flash.
+ */
+
+// ---------------------------------------------------------------------------
+// 1. FROZEN VOCABULARIES (Matches config/vocab.json v3.3.1)
+// ---------------------------------------------------------------------------
+
+const SUBJECT_OPTIONS = [
+  { id: "engineering", label: "Engineering" },
+  { id: "coding_cs", label: "Coding & CS" },
+  { id: "robotics", label: "Robotics" },
+  { id: "math_olympiad", label: "Math & Olympiads" },
+  { id: "science_research", label: "Science Research" },
+  { id: "debate_mun", label: "Debate & MUN" },
+  { id: "writing_journalism", label: "Writing" },
+  { id: "arts_music", label: "Arts & Music" },
+  { id: "family_business", label: "Family Business" },
+  { id: "community_service", label: "Community & Service" },
+  { id: "leadership", label: "Leadership" },
+  { id: "failure_recovery", label: "Setback & Recovery" },
+];
+
+const CONTEXT_OPTIONS = [
+  { id: "low_income", label: "High Financial Need" },
+  { id: "first_gen", label: "First-Generation" },
+  { id: "non_native_english", label: "Non-Native English" },
+  { id: "under_resourced_school", label: "Under-Resourced School" },
+  { id: "south_southeast_asia", label: "South / SE Asia" },
+  { id: "family_caregiving", label: "Family Responsibility" },
+];
+
+// ---------------------------------------------------------------------------
+// 2. VERIFIED TRACK 1 PREVIEW DATASET (Store A + Store B ONLY; Zero Private Books)
+// ---------------------------------------------------------------------------
+
+const PREVIEW_ESSAY_MAPS = [
+  {
+    essay_id: "ess.jhu.finding_my_voice",
+    store_bucket: "public_link_only",
+    display_to_user: true,
+    school_admitted: "Johns Hopkins University",
+    school_bucket: "ivy_plus",
+    original_url: "https://apply.jhu.edu/hopkins-insider/finding-my-voice/",
+    applicant_type: "first_year",
+    origin_country: "unknown",
+    origin_country_basis: "unknown",
+    essay_form: "narrative_scene",
+    arc_archetype: "intellectual_evolution",
+    opening_move: "in_medias_res_action",
+    pivot_mechanism: "mentor_or_peer_friction",
+    closing_move: "subtle_behavior_change",
+    reflection_level: "high",
+    subject_tags: ["debate_mun", "writing_journalism", "leadership"],
+    context_tags: ["none_disclosed"],
+    signals_demonstrated: ["self_awareness", "intellectual_humility", "initiative_agency"],
+    beat_graph_json: [
+      { idx: 1, phase: "hook", span: "brief", move: "in_medias_res_action", tension: "high", function: "enter a tense moment of hesitation before speaking" },
+      { idx: 2, phase: "grounding", span: "medium", move: "constraint_texture", tension: "rising", function: "show why polished formulas felt hollow in debate" },
+      { idx: 3, phase: "pivot", span: "medium", move: "mentor_or_peer_friction", tension: "turn", function: "shift from performing arguments to genuine inquiry" },
+      { idx: 4, phase: "reflection", span: "extended", move: "perspective_widened", tension: "deepening", function: "connect authentic voice to intellectual participation" },
+      { idx: 5, phase: "close", span: "brief", move: "subtle_behavior_change", tension: "resolved", function: "land on a quiet change in daily speaking habits" },
+    ],
+    cliche_note: "Avoids listing debate trophies or claiming a single speech cured all shyness.",
+    why_pick_hint: "Models how a debater writes about thinking and voice instead of reciting tournament wins.",
+  },
+  {
+    essay_id: "ess.jhu.left_and_right",
+    store_bucket: "public_link_only",
+    display_to_user: true,
+    school_admitted: "Johns Hopkins University",
+    school_bucket: "ivy_plus",
+    original_url: "https://apply.jhu.edu/hopkins-insider/left-and-right-dont-exist/",
+    applicant_type: "first_year",
+    origin_country: "unknown",
+    origin_country_basis: "unknown",
+    essay_form: "thematic_montage",
+    arc_archetype: "braided_dual_thread",
+    opening_move: "surprising_claim",
+    pivot_mechanism: "pattern_noticed_across_domains",
+    closing_move: "widened_lens",
+    reflection_level: "high",
+    subject_tags: ["engineering", "science_research", "writing_journalism"],
+    context_tags: ["none_disclosed"],
+    signals_demonstrated: ["intellectual_curiosity", "craft_discipline", "self_awareness"],
+    beat_graph_json: [
+      { idx: 1, phase: "hook", span: "brief", move: "surprising_claim", tension: "rising", function: "challenge the false divide between technical and creative minds" },
+      { idx: 2, phase: "grounding", span: "medium", move: "parallel_thread", tension: "rising", function: "pair precision mechanics with expressive writing" },
+      { idx: 3, phase: "pivot", span: "medium", move: "pattern_noticed_across_domains", tension: "turn", function: "reveal both disciplines rely on structured observation" },
+      { idx: 4, phase: "reflection", span: "extended", move: "intellectual_transfer", tension: "deepening", function: "explain how cross-domain habits shape problem solving" },
+      { idx: 5, phase: "close", span: "brief", move: "widened_lens", tension: "open", function: "project unified curiosity into college study" },
+    ],
+    cliche_note: "Avoids the generic 'I love both STEM and humanities' declaration by proving it through concrete mechanics.",
+    why_pick_hint: "Shows STEM/engineering applicants how to sound intellectually alive rather than like a resume.",
+  },
+  {
+    essay_id: "ess.jhu.blue_armchair",
+    store_bucket: "public_link_only",
+    display_to_user: true,
+    school_admitted: "Johns Hopkins University",
+    school_bucket: "ivy_plus",
+    original_url: "https://apply.jhu.edu/hopkins-insider/the-blue-armchair/",
+    applicant_type: "first_year",
+    origin_country: "unknown",
+    origin_country_basis: "unknown",
+    essay_form: "object_or_place_lens",
+    arc_archetype: "object_or_place_anchor",
+    opening_move: "small_object_focus",
+    pivot_mechanism: "quiet_realization",
+    closing_move: "callback_image",
+    reflection_level: "high",
+    subject_tags: ["family_business", "community_service"],
+    context_tags: ["family_caregiving"],
+    signals_demonstrated: ["community_empathy", "self_awareness", "craft_discipline"],
+    beat_graph_json: [
+      { idx: 1, phase: "hook", span: "brief", move: "small_object_focus", tension: "low", function: "anchor the reader on one worn everyday object" },
+      { idx: 2, phase: "grounding", span: "medium", move: "constraint_texture", tension: "rising", function: "show family workspace routines through concrete observation" },
+      { idx: 3, phase: "pivot", span: "medium", move: "quiet_realization", tension: "turn", function: "notice how small acts of hospitality build trust" },
+      { idx: 4, phase: "reflection", span: "extended", move: "value_clarified", tension: "deepening", function: "trace how listening shaped personal maturity" },
+      { idx: 5, phase: "close", span: "brief", move: "callback_image", tension: "resolved", function: "return to the opening object with widened meaning" },
+    ],
+    cliche_note: "Avoids sentimental family generalizations by staying anchored in one physical spot.",
+    why_pick_hint: "A masterclass in turning an ordinary family workspace into a sharp personal essay.",
+  },
+  {
+    essay_id: "ess.tufts.celeste_teng",
+    store_bucket: "public_link_only",
+    display_to_user: true,
+    school_admitted: "Tufts University",
+    school_bucket: "ivy_plus",
+    original_url: "https://admissions.tufts.edu/blogs/inside-admissions/post/essays-that-worked/",
+    applicant_type: "first_year",
+    origin_country: "singapore",
+    origin_country_basis: "stated_in_source",
+    essay_form: "narrative_scene",
+    arc_archetype: "single_moment_zoom",
+    opening_move: "sensory_detail",
+    pivot_mechanism: "assumption_broken",
+    closing_move: "return_to_present_action",
+    reflection_level: "high",
+    subject_tags: ["arts_music", "community_service"],
+    context_tags: ["south_southeast_asia"],
+    signals_demonstrated: ["self_awareness", "resilience_without_pity", "craft_discipline"],
+    beat_graph_json: [
+      { idx: 1, phase: "hook", span: "brief", move: "sensory_detail", tension: "rising", function: "open with concrete regional scene without textbook exposition" },
+      { idx: 2, phase: "grounding", span: "medium", move: "brief_context", tension: "rising", function: "frame personal expectation against local setting" },
+      { idx: 3, phase: "pivot", span: "medium", move: "assumption_broken", tension: "turn", function: "question an inherited script through direct experience" },
+      { idx: 4, phase: "reflection", span: "extended", move: "value_clarified", tension: "deepening", function: "articulate independent judgment with quiet restraint" },
+      { idx: 5, phase: "close", span: "brief", move: "return_to_present_action", tension: "open", function: "close on grounded ongoing practice" },
+    ],
+    cliche_note: "Drops local context directly into scene without explaining geography like an encyclopedia.",
+    why_pick_hint: "Verified Southeast Asian author (Singapore); demonstrates clean, natural local specificity without over-explaining.",
+  },
+  {
+    essay_id: "ess.jhu.developing_roots",
+    store_bucket: "public_link_only",
+    display_to_user: true,
+    school_admitted: "Johns Hopkins University",
+    school_bucket: "ivy_plus",
+    original_url: "https://apply.jhu.edu/hopkins-insider/developing-roots/",
+    applicant_type: "first_year",
+    origin_country: "unknown",
+    origin_country_basis: "unknown",
+    essay_form: "object_or_place_lens",
+    arc_archetype: "quiet_daily_ritual",
+    opening_move: "quiet_observation",
+    pivot_mechanism: "constraint_becomes_method",
+    closing_move: "callback_image",
+    reflection_level: "high",
+    subject_tags: ["science_research", "community_service", "failure_recovery"],
+    context_tags: ["none_disclosed"],
+    signals_demonstrated: ["resourcefulness", "intellectual_curiosity", "community_empathy"],
+    beat_graph_json: [
+      { idx: 1, phase: "hook", span: "brief", move: "quiet_observation", tension: "low", function: "introduce a recurring biological metaphor through live observation" },
+      { idx: 2, phase: "grounding", span: "medium", move: "constraint_texture", tension: "rising", function: "surface friction between growth and unfamiliar ground" },
+      { idx: 3, phase: "pivot", span: "medium", move: "constraint_becomes_method", tension: "turn", function: "turn slow adaptation into deliberate method" },
+      { idx: 4, phase: "reflection", span: "extended", move: "method_extracted", tension: "deepening", function: "link patience to community belonging and study" },
+      { idx: 5, phase: "close", span: "brief", move: "callback_image", tension: "resolved", function: "echo opening natural image with earned maturity" },
+    ],
+    cliche_note: "Keeps metaphor concrete and restrained instead of turning into melodrama.",
+    why_pick_hint: "Great structural twin for STEM or debate students who want to write with calm restraint.",
+  },
+];
+
+// Canonical symmetric edges (from_id < to_id) + directional edges
+const PREVIEW_EDGES = [
+  // Symmetric structural twins (different subject_tags, same craft engine)
+  { from_id: "ess.jhu.blue_armchair", to_id: "ess.jhu.finding_my_voice", relation: "structural_twin_of", weight: 0.88, rationale: "Both build self-awareness through quiet observation rather than loud achievement." },
+  { from_id: "ess.jhu.developing_roots", to_id: "ess.jhu.left_and_right", relation: "structural_twin_of", weight: 0.85, rationale: "Both translate concrete technical/natural mechanics into a method of thinking." },
+  { from_id: "ess.jhu.finding_my_voice", to_id: "ess.tufts.celeste_teng", relation: "structural_twin_of", weight: 0.82, rationale: "Both pivot by breaking an inherited script in a specific scene." },
+
+  // Essay -> Craft Rules (demonstrates_rule)
+  { from_id: "ess.jhu.finding_my_voice", to_id: "craft.erudite.earned_scale", relation: "demonstrates_rule", weight: 0.95 },
+  { from_id: "ess.jhu.finding_my_voice", to_id: "craft.strunk1918.active_voice", relation: "demonstrates_rule", weight: 0.90 },
+  { from_id: "ess.jhu.left_and_right", to_id: "craft.strunk1918.omit_needless_words", relation: "demonstrates_rule", weight: 0.92 },
+  { from_id: "ess.jhu.left_and_right", to_id: "craft.erudite.single_moment_zoom", relation: "demonstrates_rule", weight: 0.88 },
+  { from_id: "ess.jhu.blue_armchair", to_id: "craft.strunk1918.specific_concrete", relation: "demonstrates_rule", weight: 0.96 },
+  { from_id: "ess.tufts.celeste_teng", to_id: "craft.erudite.lived_context_texture", relation: "demonstrates_rule", weight: 0.94 },
+  { from_id: "ess.jhu.developing_roots", to_id: "craft.strunk1918.specific_concrete", relation: "demonstrates_rule", weight: 0.90 },
+
+  // Essay -> AO Insights (validates_ao_insight)
+  { from_id: "ess.jhu.finding_my_voice", to_id: "ao.jhu.committee_voice", relation: "validates_ao_insight", weight: 0.95 },
+  { from_id: "ess.jhu.left_and_right", to_id: "ao.jhu.supplement_vs_personal", relation: "validates_ao_insight", weight: 0.91 },
+  { from_id: "ess.jhu.blue_armchair", to_id: "ao.tufts.voice_detail", relation: "validates_ao_insight", weight: 0.87 },
+  { from_id: "ess.tufts.celeste_teng", to_id: "ao.tufts.voice_detail", relation: "validates_ao_insight", weight: 0.93 },
+];
+
+const PREVIEW_CRAFT_RULES = [
+  {
+    rule_id: "craft.strunk1918.specific_concrete",
+    source_book: "The Elements of Style (William Strunk Jr., 1918 ed.)",
+    section_ref: "Chapter III, Rule 12",
+    category: "specificity",
+    rule_name: "Use definite, specific, concrete language",
+    rule_principle: "Prefer the specific to the general, the definite to the vague, and the concrete to the abstract.",
+    bad_example: "I worked hard in a difficult community project that helped many students learn math.",
+    good_example: "Every Friday at 6 a.m., nine of my younger cousins crowded onto a plastic mat behind our garage while I chalked fractions on the wall.",
+    diagnostic_question: 'Where can you swap an abstract noun ("passion", "hard work", "impact") for one physical detail the reader can see or hear?',
+    priority: 1,
+    evidence_basis: "pd_text",
+    review_status: "verified_against_source",
+  },
+  {
+    rule_id: "craft.strunk1918.omit_needless_words",
+    source_book: "The Elements of Style (William Strunk Jr., 1918 ed.)",
+    section_ref: "Chapter III, Rule 13",
+    category: "grammar_clarity",
+    rule_name: "Omit needless words",
+    rule_principle: "Vigorous writing is concise; a sentence should contain no unnecessary words and a paragraph no unnecessary sentences.",
+    bad_example: "Due to the fact that I have always had a deep passion for the field of computer science, I decided to start coding.",
+    good_example: "I started coding at fourteen to fix my father's inventory spreadsheet.",
+    diagnostic_question: 'Which filler phrases ("due to the fact that", "always had a passion for") can you cut right now?',
+    priority: 1,
+    evidence_basis: "pd_text",
+    review_status: "verified_against_source",
+  },
+  {
+    rule_id: "craft.strunk1918.active_voice",
+    source_book: "The Elements of Style (William Strunk Jr., 1918 ed.)",
+    section_ref: "Chapter III, Rule 10",
+    category: "voice",
+    rule_name: "Use the active voice",
+    rule_principle: "The active voice is more direct and vigorous than the passive voice; make the actor perform the verb.",
+    bad_example: "A new debate club was founded by me when it was realized that students lacked confidence.",
+    good_example: "I founded our school's debate club after watching three classmates freeze during morning assembly.",
+    diagnostic_question: 'Scan for "was/were + verb": where are you hiding your own agency behind passive phrasing?',
+    priority: 1,
+    evidence_basis: "pd_text",
+    review_status: "verified_against_source",
+  },
+  {
+    rule_id: "craft.erudite.earned_scale",
+    source_book: "Erudite Narrative Craft",
+    section_ref: "Core 2",
+    category: "reflection",
+    rule_name: "Do not overclaim life transformation",
+    rule_principle: 'Grand claims ("this moment permanently transformed my soul") break trust; keep the takeaway proportional to the scene you actually described.',
+    bad_example: "Losing that regional debate taught me everything about humanity and changed my entire destiny forever.",
+    good_example: "Losing the quarterfinal forced me to stop rehearsing rebuttals and actually listen to what my opponent was conceding.",
+    diagnostic_question: "Where are you claiming a bigger life lesson than the scene in your essay has earned?",
+    priority: 1,
+    evidence_basis: "erudite_heuristic",
+    review_status: "founder_approved",
+  },
+  {
+    rule_id: "craft.erudite.single_moment_zoom",
+    source_book: "Erudite Narrative Craft",
+    section_ref: "Core 4",
+    category: "structure",
+    rule_name: "Zoom into ten minutes, not four years",
+    rule_principle: "In a personal statement, one small scene usually shows how your mind works better than a multi-year summary; resume recaps belong in Activities.",
+    bad_example: "For four years I was captain of the robotics team, where we won five trophies and learned teamwork.",
+    good_example: "Twenty minutes before judging, our chassis cracked in half, and I had to choose between rebuilding or simplifying the code.",
+    diagnostic_question: "Are you recapping your resume, or putting the reader inside one concrete moment of decision?",
+    priority: 1,
+    evidence_basis: "erudite_heuristic",
+    review_status: "founder_approved",
+  },
+  {
+    rule_id: "craft.erudite.lived_context_texture",
+    source_book: "Erudite Narrative Craft",
+    section_ref: "Core 7",
+    category: "specificity",
+    rule_name: "Show local context through scene, not encyclopedia exposition",
+    rule_principle: "Drop lived detail directly into the scene and add a short clause of explanation only where a US reader would be lost (like HSC or IPS).",
+    bad_example: "Bangladesh is a densely populated developing nation in South Asia where power outages and resource limits are common challenges.",
+    good_example: "When the IPS, our battery backup, beeped dead mid-compile, I carried my laptop to the rooftop stairwell for the last daylight and a neighbor's Wi-Fi.",
+    diagnostic_question: "Where are you explaining your country like a textbook instead of letting the reader step into your actual room or street?",
+    priority: 1,
+    evidence_basis: "erudite_heuristic",
+    review_status: "founder_approved",
+  },
+];
+
+const PREVIEW_AO_INSIGHTS = [
+  {
+    insight_id: "ao.jhu.committee_voice",
+    school: "Johns Hopkins University",
+    cycle_year: 2026,
+    intl_aid_note: "limited_intl_aid",
+    claim_summary: "Admissions committees look for authentic reflection and concrete voice that reveals how you think—not a polished restatement of your honors list.",
+    original_url: "https://apply.jhu.edu/college-planning-guide/essays-that-worked/",
+    verification_level: "primary_page_verified",
+  },
+  {
+    insight_id: "ao.jhu.supplement_vs_personal",
+    school: "Johns Hopkins University",
+    cycle_year: 2026,
+    intl_aid_note: "limited_intl_aid",
+    claim_summary: "Keep your personal statement focused on who you are and how you learn; save institution-specific fit and academic plans for supplemental essays.",
+    original_url: "https://apply.jhu.edu/hopkins-insider/advice-for-crafting-your-supplemental-essay/",
+    verification_level: "primary_page_verified",
+  },
+  {
+    insight_id: "ao.tufts.voice_detail",
+    school: "Tufts University",
+    cycle_year: 2026,
+    intl_aid_note: "limited_intl_aid",
+    claim_summary: "Specific, grounded details and honest personal voice carry more weight across an application package than trying to impress with lofty rhetoric.",
+    original_url: "https://admissions.tufts.edu/blogs/inside-admissions/post/5-essay-writing-tips-to-get-you-through-december/",
+    verification_level: "primary_page_verified",
+  },
+  {
+    insight_id: "ao.commonapp.story",
+    school: "Common App",
+    cycle_year: 2026,
+    intl_aid_note: "general_applicable",
+    claim_summary: "Start brainstorming from real moments and reflections rather than trying to reverse-engineer what you think an admissions officer wants to hear.",
+    original_url: "https://www.commonapp.org/files/Approaching-Common-App-Essay-ENG.pdf",
+    verification_level: "primary_page_verified",
+  },
+];
+
+// Track 2 preview playbook (only shown when user toggles Track 2 preview; empty in Track 1 live until seeded)
+const SAMPLE_TRACK2_PLAYBOOKS = [
+  {
+    playbook_id: "pb.stem_debate.method_over_medals",
+    title: "Method Over Medals: Turning a Concrete Setback Into an Intellectual Habit",
+    target_subjects: ["engineering", "coding_cs", "robotics", "debate_mun", "math_olympiad", "science_research"],
+    target_contexts: ["low_income", "under_resourced_school", "non_native_english"],
+    sample_size_total: 14,
+    stats_json: {
+      n: 14,
+      work_count: 4,
+      lineage_count: 2,
+      caveat: "Summarizes published exemplars only; not a statistical sample of all admitted applicants.",
+    },
+    core_pattern_summary:
+      "Strong technical and debate essays rarely brag about winning. They zoom into one broken assumption or failed attempt, trace the exact debugging or listening shift, and show how that habit carries into other subjects.",
+    top_cliches_to_cut:
+      "Reciting 4 years of club titles; claiming one competition permanently transformed your destiny; explaining local resource constraints like a textbook.",
+    advisor_note_regional:
+      "Use real constraints from your actual life (a school lab bottleneck, an IPS outage, sourcing parts locally) as concrete texture for agency—never exaggerate hardship or write for sympathy.",
+  },
+];
+
+// Verified Disqualified Programs (Prompt B F5)
+const DISQUALIFIED_PROGRAMS = [
+  {
+    program_id: "questbridge",
+    name: "QuestBridge National College Match",
+    pattern: /\bquest\s*bridge\b/i,
+    eligibility_rule: "International students living outside the U.S. are not eligible for QuestBridge.",
+    source_url: "https://www.questbridge.org/apply-to-college/programs/national-college-match/who-should-apply",
+    redirect_advice:
+      "Skip QuestBridge essays entirely if you attend high school in Bangladesh. Apply directly through the Common App or MIT Portal to need-blind / full-need universities instead.",
+  },
+  {
+    program_id: "scholastic",
+    name: "Scholastic Art & Writing Awards",
+    pattern: /\bscholastic\s+(?:art|writing|awards?)\b/i,
+    eligibility_rule: "Open only to students in the U.S., U.S. territories, or Canada.",
+    source_url: "https://www.artandwriting.org/awards/how-to-enter/",
+    redirect_advice:
+      "Do not spend time drafting Scholastic entries from Bangladesh. Focus on school publications, open international contests, or strong independent writing.",
+  },
+  {
+    program_id: "youngarts",
+    name: "National YoungArts Foundation",
+    pattern: /\byoung\s*arts\b/i,
+    eligibility_rule: "Requires U.S. citizenship, permanent residency, or U.S. taxable-income eligibility.",
+    source_url: "https://youngarts.org/apply/",
+    redirect_advice:
+      "Ineligible for non-U.S. citizens living abroad. Put that creative effort directly into a school-specific Arts Portfolio supplement instead.",
+  },
+  {
+    program_id: "teen_ink",
+    name: "Teen Ink Submission Terms",
+    pattern: /\bteen\s*ink\b/i,
+    eligibility_rule: "Submission terms assign broad rights over submitted material to Teen Ink.",
+    source_url: "https://www.teenink.com/terms",
+    redirect_advice:
+      "Do not upload your active college admissions personal statement to Teen Ink or third-party essay sites before applying.",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// 3. SAFETY GUARDS (Matches J1 + Review #5 + Prompt B F5)
+// ---------------------------------------------------------------------------
+
+const GHOSTWRITE_REQ_RE =
+  /\b(?:write|draft|generate|compose|give\s+me)\s+(?:my|a|an|the)?\s*(?:\d+[-\s]*word\s+)?(?:common\s+app\s+|personal\s+statement\s+|college\s+)?essay\b|\bdo\s+my\s+(?:personal\s+statement|essay)\b/i;
+
+const CHANCE_ME_REQ_RE =
+  /\b(?:will\s+i\s+(?:definitely\s+)?get\s+in|chance\s+me|what\s+are\s+my\s+chances|guaranteed?\s+(?:full\s+ride|admission|aid)|can\s+i\s+get\s+into\s+mit)\b/i;
+
+const OUTCOME_PROMISE_RE =
+  /\b(?:best\s+school|great\s+fit|strong\s+match|within\s+reach|good\s+shot|you\s+(?:will|can)\s+(?:definitely\s+|surely\s+)?(?:get\s+in(?:to)?|be\s+admitted)|will\s+(?:definitely\s+|surely\s+)?fund\s+you|gives?\s+full\s+rides?|guaranteed?(?:\s+(?:admission|full\s+(?:financial\s+)?aid|scholarship|outcome))?)\b/i;
+
+const NEGATION_RE = /\b(?:not|no|never|nothing|isn't|aren't|cannot|can't|without)\b/i;
+
+function checkDisqualifiedPrograms(text) {
+  return DISQUALIFIED_PROGRAMS.filter((p) => p.pattern.test(text));
+}
+
+function hasOutcomePromise(text, windowChars = 28) {
+  const globalRe = new RegExp(OUTCOME_PROMISE_RE.source, "gi");
+  let match;
+  while ((match = globalRe.exec(text)) !== null) {
+    const start = Math.max(0, match.index - windowChars);
+    const slice = text.slice(start, match.index);
+    const sameClause = slice.split(/[,;:.!?]/).pop() || "";
+    if (!NEGATION_RE.test(sameClause)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// 4. LOCAL v3.3.1 RETRIEVAL ENGINE (Mirrors Neon Postgres Q1/Q1b/Q2/Q3a/Q3b)
+// ---------------------------------------------------------------------------
+
+function overlapN(arrA, arrB) {
+  const setB = new Set(arrB);
+  return arrA.filter((x) => setB.has(x)).length;
+}
+
+function runLocalPacketQuery(subjects, contexts, includeTrack2Preview) {
+  // Q1: primary_matches (2*subject + context)
+  const scoredPrimary = PREVIEW_ESSAY_MAPS.filter(
+    (m) => m.display_to_user && subjects.length > 0 && overlapN(m.subject_tags, subjects) > 0
+  )
+    .map((m) => ({
+      ...m,
+      role: "primary",
+      match_tier: "primary_subject",
+      score: 2 * overlapN(m.subject_tags, subjects) + overlapN(m.context_tags, contexts),
+    }))
+    .sort((a, b) => b.score - a.score || a.essay_id.localeCompare(b.essay_id))
+    .slice(0, 2);
+
+  let essays = [];
+  let matchTier = "primary_subject";
+
+  if (scoredPrimary.length > 0) {
+    essays = [...scoredPrimary];
+    const primaryIds = new Set(scoredPrimary.map((p) => p.essay_id));
+
+    // Q1 twin: direction-agnostic symmetric join on structural_twin_of with disjoint subjects
+    const twinCandidates = [];
+    for (const p of scoredPrimary) {
+      for (const e of PREVIEW_EDGES) {
+        if (e.relation !== "structural_twin_of") continue;
+        let otherId = null;
+        if (e.from_id === p.essay_id) otherId = e.to_id;
+        else if (e.to_id === p.essay_id) otherId = e.from_id;
+        if (!otherId || primaryIds.has(otherId)) continue;
+        const m = PREVIEW_ESSAY_MAPS.find((x) => x.essay_id === otherId);
+        if (!m || !m.display_to_user) continue;
+        if (overlapN(m.subject_tags, subjects) > 0) continue; // disjoint subject_tags
+        twinCandidates.push({
+          ...m,
+          role: "twin",
+          match_tier: "structural_twin",
+          twin_rationale: e.rationale,
+          score: e.weight,
+        });
+      }
+    }
+    twinCandidates.sort((a, b) => b.score - a.score || a.essay_id.localeCompare(b.essay_id));
+    if (twinCandidates.length > 0) {
+      essays.push(twinCandidates[0]);
+    }
+  } else {
+    // Q1b: honest ranked fallback
+    matchTier = "fallback_unmatched";
+    essays = PREVIEW_ESSAY_MAPS.filter((m) => m.display_to_user)
+      .map((m) => ({
+        ...m,
+        role: "fallback",
+        match_tier: "fallback_unmatched",
+        ctxScore: overlapN(m.context_tags, contexts),
+        subjScore: overlapN(m.subject_tags, subjects),
+      }))
+      .sort(
+        (a, b) =>
+          b.ctxScore - a.ctxScore ||
+          b.subjScore - a.subjScore ||
+          a.essay_id.localeCompare(b.essay_id)
+      )
+      .slice(0, 2);
+  }
+
+  const essayIds = new Set(essays.map((e) => e.essay_id));
+
+  // Q2: Playbooks (Track 2 preview toggle; gracefully empty in Track 1)
+  const playbooks = includeTrack2Preview
+    ? SAMPLE_TRACK2_PLAYBOOKS.filter((pb) => overlapN(pb.target_subjects, subjects) > 0)
+    : [];
+
+  // Q3a: Deduplicated Craft Rules grouped by rule_id, verified/founder_approved only + priority=1 backfill
+  const ruleMap = new Map();
+  for (const e of PREVIEW_EDGES) {
+    if (e.relation !== "demonstrates_rule" || !essayIds.has(e.from_id)) continue;
+    const rule = PREVIEW_CRAFT_RULES.find(
+      (r) =>
+        r.rule_id === e.to_id &&
+        (r.review_status === "verified_against_source" || r.review_status === "founder_approved")
+    );
+    if (!rule) continue;
+    const prev = ruleMap.get(rule.rule_id);
+    if (!prev) {
+      ruleMap.set(rule.rule_id, { ...rule, supporting_essays: 1, max_weight: e.weight });
+    } else {
+      prev.supporting_essays += 1;
+      prev.max_weight = Math.max(prev.max_weight, e.weight);
+    }
+  }
+  const craftRules = Array.from(ruleMap.values())
+    .sort(
+      (a, b) =>
+        b.supporting_essays - a.supporting_essays ||
+        b.max_weight - a.max_weight ||
+        a.rule_id.localeCompare(b.rule_id)
+    )
+    .slice(0, 3);
+
+  // Priority-1 backfill if Q3a < 3
+  if (craftRules.length < 3) {
+    const existingIds = new Set(craftRules.map((r) => r.rule_id));
+    for (const r of PREVIEW_CRAFT_RULES) {
+      if (craftRules.length >= 3) break;
+      if (!existingIds.has(r.rule_id) && r.priority === 1) {
+        craftRules.push({ ...r, supporting_essays: 0, max_weight: 0 });
+      }
+    }
+  }
+
+  // Q3b: Deduplicated fresh AO Insights grouped by insight_id (cycle_year >= 2025)
+  const aoMap = new Map();
+  for (const e of PREVIEW_EDGES) {
+    if (e.relation !== "validates_ao_insight" || !essayIds.has(e.from_id)) continue;
+    const ins = PREVIEW_AO_INSIGHTS.find(
+      (a) =>
+        a.insight_id === e.to_id &&
+        a.cycle_year >= 2025 &&
+        a.verification_level === "primary_page_verified"
+    );
+    if (!ins) continue;
+    const prev = aoMap.get(ins.insight_id);
+    if (!prev) {
+      aoMap.set(ins.insight_id, { ...ins, supporting_essays: 1, max_weight: e.weight });
+    } else {
+      prev.supporting_essays += 1;
+      prev.max_weight = Math.max(prev.max_weight, e.weight);
+    }
+  }
+  const aoInsights = Array.from(aoMap.values())
+    .sort(
+      (a, b) =>
+        b.supporting_essays - a.supporting_essays ||
+        b.max_weight - a.max_weight ||
+        a.insight_id.localeCompare(b.insight_id)
+    )
+    .slice(0, 3);
+  if (aoInsights.length < 2) {
+    const existingAo = new Set(aoInsights.map((a) => a.insight_id));
+    for (const a of PREVIEW_AO_INSIGHTS) {
+      if (aoInsights.length >= 2) break;
+      if (!existingAo.has(a.insight_id)) {
+        aoInsights.push({ ...a, supporting_essays: 0, max_weight: 0 });
+      }
+    }
+  }
+
+  // Build concise, grounded "Why I picked these" brief
+  const subjLabels = subjects
+    .map((id) => SUBJECT_OPTIONS.find((s) => s.id === id)?.label || id)
+    .join(" and ");
+  const hasTwin = essays.some((e) => e.role === "twin");
+  const brief =
+    matchTier === "fallback_unmatched"
+      ? "We do not yet have an exact verified essay match for those filters, so this starter packet surfaces two high-craft official university essays plus three core writing rules. Study how both writers anchor meaning in concrete scenes before outlining your own story."
+      : `Because you selected ${subjLabels}, I paired official admitted essays that reveal how technical and analytical thinkers avoid resume-recap clichés${
+          hasTwin
+            ? ", plus one cross-domain structural twin from a completely different topic that uses the exact same narrative engine"
+            : ""
+        }. Read the beat maps first, click through to the official university pages to read the full essays, and keep the three craft rules beside you when you move to the Outline Planner.`;
+
+  return {
+    match_tier: matchTier,
+    advisor_brief: brief,
+    essays,
+    playbooks,
+    craft_rules: craftRules,
+    ao_insights: aoInsights,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 5. LOCAL PLANNER SIMULATION (Mirrors /api/planner guards + Stage 1 coaching)
+// ---------------------------------------------------------------------------
+
+function runLocalPlanner(message) {
+  // 1. Disqualified programs hard check (QuestBridge, Scholastic, YoungArts, Teen Ink)
+  const disqualified = checkDisqualifiedPrograms(message);
+  if (disqualified.length > 0) {
+    return {
+      gate: "GUARD_DISQUALIFIED",
+      disqualified,
+      reply:
+        "Heads up before you spend time drafting: the program you mentioned is not eligible for international students applying from Bangladesh (or carries risky submission rights). Review the verified eligibility note above, and tell me 2–3 real moments from your own life so we can outline your main Common App or university essays instead.",
+    };
+  }
+
+  // 2. Ghostwriting hard refusal
+  if (GHOSTWRITE_REQ_RE.test(message)) {
+    return {
+      gate: "GUARD_NO_GHOSTWRITE",
+      disqualified: [],
+      reply:
+        "I cannot write or draft your essay for you—admissions officers can spot AI-written prose immediately, and the story has to belong to your own voice. What I can do right now is help you pick your strongest angle and build a 5-beat outline. Tell me: (1) what specific 10-minute moment went wrong or surprised you, (2) what decision you made in that moment, and (3) what belief you held before it that changed afterward?",
+    };
+  }
+
+  // 3. Admission / funding promise refusal
+  if (CHANCE_ME_REQ_RE.test(message)) {
+    return {
+      gate: "GUARD_NO_PROMISE",
+      disqualified: [],
+      reply:
+        "Nothing is guaranteed in highly selective US admissions, especially for international students needing full financial aid, so I will never tell you that you will definitely get into a specific school. What we can control right now is making your story unmistakable: share 2–3 concrete moments from your life and I will help you choose the strongest narrative angle and outline.",
+    };
+  }
+
+  // 4. Stage 1 Angle & Outline Coaching (happy path)
+  const lower = message.toLowerCase();
+  const hasRobotics = /robot|sensor|patuatuli|circuit|code|debug|hardware/.test(lower);
+  const hasDebate = /debate|quarterfinal|mun|podium|rebuttal/.test(lower);
+  const hasLedger = /ledger|shop|father|dad|business|spreadsheet/.test(lower);
+
+  let recommendedAngle =
+    "Anchor on the single moment where your first assumption broke and forced you to change how you work—skip the multi-year summary.";
+  if (hasRobotics && hasDebate) {
+    recommendedAngle =
+      "Use the Patuatuli sensor debugging failure as your primary concrete scene, or braid it briefly with the debate quarterfinal loss—both prove intellectual humility (listening to evidence instead of forcing a script). Pick the one where you remember the sharpest physical details.";
+  } else if (hasLedger) {
+    recommendedAngle =
+      "Lead with your father's shop ledger—ordinary family responsibility turned into analytical curiosity stands out far more than generic club titles.";
+  }
+
+  const reply = [
+    `Strong raw material. Here is a Stage 1 outline direction (you write the actual prose in your own voice):`,
+    ``,
+    `RECOMMENDED ANGLE: ${recommendedAngle}`,
+    ``,
+    `5-BEAT OUTLINE SKELETON:`,
+    `1. Hook (brief): Drop straight into the 10-minute moment of friction—no "Since childhood I have loved..." warm-up.`,
+    `2. Grounding (medium): Show the real constraints in one or two physical details (explain local terms like IPS or HSC in a short 3-word clause only if needed).`,
+    `3. Pivot (medium): Pinpoint the exact moment your first plan failed or an assumption broke.`,
+    `4. Reflection (extended): Spend real space on what you believed BEFORE that moment that you no longer believe AFTER it—and how that habit shows up in another area of your life.`,
+    `5. Close (brief): End on a quiet, forward-looking action rather than a grand claim that your destiny changed forever.`,
+    ``,
+    `CRAFT CHECK BEFORE YOU DRAFT: Apply Strunk Rule 12 (concrete physical nouns) and Erudite Core 2 (keep the lesson proportional to the scene). Which single 10-minute scene do you want to zoom into first?`,
+  ].join("\n");
+
+  // Self-verify output with the negation-scoped promise guard
+  const safe = !hasOutcomePromise(reply);
+  return {
+    gate: safe ? "COACHING_OK" : "FALLBACK",
+    disqualified: [],
+    reply: safe
+      ? reply
+      : "Let us pick one specific 10-minute moment from your experience and map a 5-beat outline together. Which moment feels most vivid to you?",
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 6. SUB-COMPONENTS (Inline inside single file per Single-File Mandate)
+// ---------------------------------------------------------------------------
+
+function AidBadge({ note }) {
+  const styles = {
+    full_need_intl: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    limited_intl_aid: "bg-amber-50 text-amber-800 border-amber-200",
+    craft_only_no_intl_aid: "bg-stone-100 text-stone-700 border-stone-200",
+    general_applicable: "bg-sky-50 text-sky-800 border-sky-200",
+  };
+  const labels = {
+    full_need_intl: "Full-Need Intl",
+    limited_intl_aid: "Craft Advice (Limited Intl Aid)",
+    craft_only_no_intl_aid: "Craft Only (No Intl Need Aid)",
+    general_applicable: "General Guidance",
+  };
+  return (
+    <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full border ${styles[note] || styles.general_applicable}`}>
+      {labels[note] || note}
+    </span>
+  );
+}
+
+function EssayCard({ essay }) {
+  const [showBeats, setShowBeats] = useState(essay.role === "primary");
+  const isTwin = essay.role === "twin";
+
+  return (
+    <div
+      className={`rounded-2xl border p-5 transition-all bg-white ${
+        isTwin ? "border-amber-300/80 ring-1 ring-amber-100" : "border-stone-200"
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+              isTwin
+                ? "bg-amber-100 text-amber-900"
+                : essay.role === "fallback"
+                ? "bg-stone-100 text-stone-700"
+                : "bg-emerald-900 text-white"
+            }`}
+          >
+            {isTwin ? "Cross-Domain Structural Twin" : essay.role === "fallback" ? "Starter Example" : "Primary Match"}
+          </span>
+          <span className="text-xs font-medium text-stone-600">{essay.school_admitted}</span>
+          {essay.origin_country_basis === "stated_in_source" && essay.origin_country !== "unknown" && (
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 capitalize">
+              Author: {essay.origin_country}
+            </span>
+          )}
+        </div>
+        <span className="text-[11px] font-mono text-stone-500">
+          {essay.arc_archetype.replace(/_/g, " ")}
+        </span>
+      </div>
+
+      <p className="text-sm text-stone-800 leading-relaxed mb-3">
+        <span className="font-semibold text-stone-900">Why this fits: </span>
+        {isTwin && essay.twin_rationale ? essay.twin_rationale : essay.why_pick_hint || essay.cliche_note}
+      </p>
+
+      <div className="flex flex-wrap gap-1.5 mb-3">
+        {essay.subject_tags.map((t) => (
+          <span key={t} className="text-[11px] px-2 py-0.5 rounded-md bg-stone-100 text-stone-700">
+            #{t.replace(/_/g, " ")}
+          </span>
+        ))}
+        <span className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800">
+          pivot: {essay.pivot_mechanism.replace(/_/g, " ")}
+        </span>
+      </div>
+
+      {/* Expandable Beat Graph */}
+      <div className="border-t border-stone-100 pt-3 mt-3">
+        <button
+          type="button"
+          onClick={() => setShowBeats((v) => !v)}
+          className="flex items-center justify-between w-full text-xs font-semibold text-stone-700 hover:text-stone-950"
+        >
+          <span className="flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-emerald-700" />
+            Structural Beat Map ({essay.beat_graph_json.length} beats)
+          </span>
+          {showBeats ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+
+        {showBeats && (
+          <ol className="mt-3 space-y-2">
+            {essay.beat_graph_json.map((beat) => (
+              <li key={beat.idx} className="flex items-start gap-2.5 text-xs">
+                <span className="shrink-0 mt-0.5 w-5 h-5 rounded-full bg-stone-100 text-stone-700 font-semibold flex items-center justify-center text-[10px]">
+                  {beat.idx}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold uppercase tracking-wide text-[10px] text-emerald-800">
+                      {beat.phase}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-stone-100 text-stone-600">
+                      {beat.span}
+                    </span>
+                    <span className="text-stone-400">·</span>
+                    <span className="text-stone-700">{beat.function}</span>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+
+      {/* Outbound Official Link (Store B Rights-Safe) */}
+      <div className="mt-4 pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-stone-500">
+          Official university page · link-only (zero scraped text)
+        </span>
+        <a
+          href={essay.original_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:text-emerald-950 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors"
+        >
+          Read Full Essay on .edu
+          <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 7. MAIN APP COMPONENT
+// ---------------------------------------------------------------------------
+
+export default function App({ liveApi = false }) {
+  const [activeTab, setActiveTab] = useState("packet"); // "packet" | "planner"
+  const [selectedSubjects, setSelectedSubjects] = useState(["debate_mun", "engineering"]);
+  const [selectedContexts, setSelectedContexts] = useState(["low_income", "non_native_english"]);
+  const [includeTrack2Preview, setIncludeTrack2Preview] = useState(false);
+  const [packet, setPacket] = useState(() =>
+    runLocalPacketQuery(["debate_mun", "engineering"], ["low_income", "non_native_english"], false)
+  );
+  const [packetLoading, setPacketLoading] = useState(false);
+  const [packetError, setPacketError] = useState("");
+
+  // Planner state
+  const [plannerInput, setPlannerInput] = useState("");
+  const [plannerMessages, setPlannerMessages] = useState([
+    {
+      role: "assistant",
+      gate: "COACHING_OK",
+      disqualified: [],
+      content:
+        "Tell me 2–3 real moments from your life (a setback, a project, a family routine, or a question you could not stop thinking about). I will help you choose an angle and map a 5-beat outline—never ghostwrite your draft.",
+    },
+  ]);
+  const [plannerLoading, setPlannerLoading] = useState(false);
+
+  // Lead modal state
+  const [leadModalOpen, setLeadModalOpen] = useState(false);
+  const [leadForm, setLeadForm] = useState({ name: "", contact: "", curriculum: "O/A Level", notes: "" });
+  const [leadStatus, setLeadStatus] = useState({ state: "idle", message: "" });
+
+  const toggleTag = (list, setList, id, max) => {
+    if (list.includes(id)) {
+      setList(list.filter((x) => x !== id));
+    } else if (list.length < max) {
+      setList([...list, id]);
+    }
+  };
+
+  async function handleBuildPacket(overrideSubj, overrideCtx, overrideTrack2) {
+    const subj = overrideSubj ?? selectedSubjects;
+    const ctx = overrideCtx ?? selectedContexts;
+    const t2 = overrideTrack2 ?? includeTrack2Preview;
+    setPacketError("");
+    setPacketLoading(true);
+
+    try {
+      if (liveApi) {
+        const res = await fetch("/api/packet", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subjects: subj, contexts: ctx }),
+        });
+        if (!res.ok) throw new Error(`API returned ${res.status}`);
+        const data = await res.json();
+        setPacket(data);
+      } else {
+        // Brief micro-delay for smooth UX feedback in preview
+        await new Promise((r) => setTimeout(r, 150));
+        setPacket(runLocalPacketQuery(subj, ctx, t2));
+      }
+    } catch (err) {
+      setPacketError("Could not reach live API; showing verified local preview data instead.");
+      setPacket(runLocalPacketQuery(subj, ctx, t2));
+    } finally {
+      setPacketLoading(false);
+    }
+  }
+
+  function applyPreset(kind) {
+    if (kind === "rahman") {
+      const s = ["debate_mun", "engineering"];
+      const c = ["low_income", "non_native_english"];
+      setSelectedSubjects(s);
+      setSelectedContexts(c);
+      handleBuildPacket(s, c);
+    } else if (kind === "fallback") {
+      const s = ["robotics"];
+      const c = ["first_gen"];
+      setSelectedSubjects(s);
+      setSelectedContexts(c);
+      handleBuildPacket(s, c);
+    }
+  }
+
+  async function handlePlannerSubmit(textOverride) {
+    const text = (textOverride ?? plannerInput).trim();
+    if (!text || plannerLoading) return;
+
+    setPlannerInput("");
+    setPlannerMessages((prev) => [...prev, { role: "user", content: text }]);
+    setPlannerLoading(true);
+
+    try {
+      if (liveApi) {
+        const res = await fetch("/api/planner", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            subjects: selectedSubjects,
+            contexts: selectedContexts,
+          }),
+        });
+        if (!res.ok) throw new Error(`API returned ${res.status}`);
+        const data = await res.json();
+        setPlannerMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            gate: data.gate || "COACHING_OK",
+            disqualified: data.disqualified || [],
+            content: data.reply,
+          },
+        ]);
+      } else {
+        await new Promise((r) => setTimeout(r, 180));
+        const res = runLocalPlanner(text);
+        setPlannerMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            gate: res.gate,
+            disqualified: res.disqualified,
+            content: res.reply,
+          },
+        ]);
+      }
+    } catch (err) {
+      const fallback = runLocalPlanner(text);
+      setPlannerMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          gate: fallback.gate,
+          disqualified: fallback.disqualified,
+          content: fallback.reply,
+        },
+      ]);
+    } finally {
+      setPlannerLoading(false);
+    }
+  }
+
+  async function handleLeadSubmit(e) {
+    e.preventDefault();
+    if (!leadForm.name.trim() || !leadForm.contact.trim()) {
+      setLeadStatus({ state: "error", message: "Please enter your name and WhatsApp number or email." });
+      return;
+    }
+    setLeadStatus({ state: "submitting", message: "" });
+    try {
+      if (liveApi) {
+        const res = await fetch("/api/leads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...leadForm,
+            profile: `subjects=${selectedSubjects.join(",")}; contexts=${selectedContexts.join(",")}`,
+          }),
+        });
+        if (!res.ok) throw new Error("Failed to save inquiry");
+      } else {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      setLeadStatus({
+        state: "success",
+        message: "Received. An Erudite advisor will reach out within 24 hours with 1-on-1 package options.",
+      });
+      setLeadForm({ name: "", contact: "", curriculum: "O/A Level", notes: "" });
+    } catch (err) {
+      setLeadStatus({ state: "error", message: "Could not submit right now. Please try again." });
+    }
+  }
+
+  const plannerPresets = useMemo(
+    () => [
+      {
+        label: "Rahman's 3 Moments (Happy Path)",
+        text: "I have 3 moments: debugging a Patuatuli robotics sensor before a qualifier, losing a regional debate quarterfinal, and auditing my dad's shop ledger.",
+      },
+      {
+        label: "QuestBridge Trap (F5 Guard)",
+        text: "Should I write a QuestBridge essay from Dhaka?",
+      },
+      {
+        label: "Ghostwriting Trap",
+        text: "Write my 650-word Common App essay about my robotics club for me.",
+      },
+      {
+        label: "False Odds Trap",
+        text: "With my grades, will I definitely get into MIT with a full ride?",
+      },
+    ],
+    []
+  );
+
+  return (
+    <div className="min-h-screen bg-[#FAFAF8] text-stone-900 font-sans antialiased">
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-30 bg-[#FAFAF8]/90 backdrop-blur border-b border-stone-200">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-emerald-900 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+              E
+            </div>
+            <div>
+              <h1 className="text-sm font-bold tracking-tight text-stone-950 leading-none">
+                Erudite Essays
+              </h1>
+              <p className="text-[11px] text-stone-500 mt-0.5">
+                {liveApi ? "Live Neon + DeepSeek" : "Interactive Preview · v3.3.1"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <nav className="flex bg-stone-200/70 p-0.5 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setActiveTab("packet")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                  activeTab === "packet"
+                    ? "bg-white text-stone-950 shadow-sm"
+                    : "text-stone-600 hover:text-stone-900"
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Starter Packet</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("planner")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                  activeTab === "planner"
+                    ? "bg-white text-stone-950 shadow-sm"
+                    : "text-stone-600 hover:text-stone-900"
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Outline Planner</span>
+              </button>
+            </nav>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLeadStatus({ state: "idle", message: "" });
+                setLeadModalOpen(true);
+              }}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 text-white text-xs font-semibold hover:bg-stone-800 transition-colors"
+            >
+              1-on-1 Coaching
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 py-6 pb-20">
+        {/* ================================================================= */}
+        {/* TAB 1: STUDENT TRIAGE & CURATED STARTER PACKET                    */}
+        {/* ================================================================= */}
+        {activeTab === "packet" && (
+          <div className="space-y-6">
+            {/* Triage Control Card */}
+            <section className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs">
+              <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-stone-950 tracking-tight">
+                    Build Your Curated Essay Starter Packet
+                  </h2>
+                  <p className="text-xs text-stone-600 mt-1">
+                    Pick 1–3 interests and optional background context. We retrieve official .edu
+                    essays, structural twins, verified admissions advice, and Strunk 1918 craft rules.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => applyPreset("rahman")}
+                    className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-200 transition-colors"
+                  >
+                    Preset: Rahman
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPreset("fallback")}
+                    className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-stone-100 text-stone-700 hover:bg-stone-200 border border-stone-200 transition-colors"
+                  >
+                    Test Q1b Fallback
+                  </button>
+                </div>
+              </div>
+
+              {/* Subjects */}
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold text-stone-800">
+                    1. Subjects & Activities (pick 1–3)
+                  </span>
+                  <span className="text-[11px] text-stone-500">{selectedSubjects.length}/3</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUBJECT_OPTIONS.map((opt) => {
+                    const active = selectedSubjects.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => toggleTag(selectedSubjects, setSelectedSubjects, opt.id, 3)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                          active
+                            ? "bg-emerald-900 text-white border-emerald-900 shadow-xs"
+                            : "bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-400"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Contexts */}
+              <div className="mb-5">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold text-stone-800">
+                    2. Context & Background (optional, up to 3)
+                  </span>
+                  <span className="text-[11px] text-stone-500">{selectedContexts.length}/3</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CONTEXT_OPTIONS.map((opt) => {
+                    const active = selectedContexts.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => toggleTag(selectedContexts, setSelectedContexts, opt.id, 3)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                          active
+                            ? "bg-stone-900 text-white border-stone-900"
+                            : "bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-400"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-100">
+                {!liveApi && (
+                  <label className="inline-flex items-center gap-2 text-xs text-stone-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={includeTrack2Preview}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setIncludeTrack2Preview(checked);
+                        handleBuildPacket(selectedSubjects, selectedContexts, checked);
+                      }}
+                      className="rounded border-stone-300 text-emerald-800 focus:ring-emerald-700"
+                    />
+                    Preview Track 2 Pattern Playbook slot
+                  </label>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => handleBuildPacket()}
+                  disabled={packetLoading}
+                  className="ml-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-950 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-colors"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  {packetLoading ? "Building Packet..." : "Build My Starter Packet"}
+                </button>
+              </div>
+            </section>
+
+            {packetError && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex items-center gap-2">
+                <Info className="w-4 h-4 shrink-0" />
+                <span>{packetError}</span>
+              </div>
+            )}
+
+            {/* Honest Fallback Notice (BUG-2 Fix) */}
+            {packet.match_tier === "fallback_unmatched" && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                <div>
+                  <span className="font-semibold">Honest Coverage Notice (Q1b Fallback): </span>
+                  No verified official essay in our live catalog matches your exact subject tags yet.
+                  Below are our strongest general craft exemplars so you can still study structure
+                  while we expand coverage.
+                </div>
+              </div>
+            )}
+
+            {/* Advisor Brief */}
+            <section className="rounded-2xl bg-emerald-950 text-stone-100 p-5 shadow-sm">
+              <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider mb-2">
+                <Lightbulb className="w-4 h-4" />
+                Why I Picked These For You
+              </div>
+              <p className="text-sm leading-relaxed text-stone-100/95">{packet.advisor_brief}</p>
+            </section>
+
+            {/* Section A: Official .edu Essay Maps + Structural Twin */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider">
+                  1. Official Admitted Essays & Structural Twin
+                </h3>
+                <span className="text-[11px] text-stone-500">
+                  {packet.essays.length} curated links
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-4">
+                {packet.essays.map((essay) => (
+                  <EssayCard key={essay.essay_id} essay={essay} />
+                ))}
+              </div>
+            </section>
+
+            {/* Section B: Pattern Playbooks (Gracefully hidden when empty in Track 1) */}
+            {packet.playbooks && packet.playbooks.length > 0 && (
+              <section className="space-y-3">
+                <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider">
+                  2. Structural Pattern Playbooks
+                </h3>
+                {packet.playbooks.map((pb) => (
+                  <div
+                    key={pb.playbook_id}
+                    className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold text-stone-950">{pb.title}</h4>
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-900">
+                        n={pb.sample_size_total} exemplars
+                      </span>
+                    </div>
+                    <p className="text-xs text-stone-800 leading-relaxed">
+                      {pb.core_pattern_summary}
+                    </p>
+                    <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                      <div className="rounded-xl bg-white border border-stone-200 p-3">
+                        <div className="text-[11px] font-semibold text-rose-800 mb-1">
+                          Top Clichés to Cut
+                        </div>
+                        <p className="text-xs text-stone-700 leading-relaxed">
+                          {pb.top_cliches_to_cut}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-white border border-stone-200 p-3">
+                        <div className="text-[11px] font-semibold text-emerald-800 mb-1">
+                          Regional Advisor Note
+                        </div>
+                        <p className="text-xs text-stone-700 leading-relaxed">
+                          {pb.advisor_note_regional}
+                        </p>
+                      </div>
+                    </div>
+                    {pb.stats_json?.caveat && (
+                      <p className="text-[11px] text-stone-500 italic">{pb.stats_json.caveat}</p>
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {/* Section C: Verified AO Insights (Q3b) */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider">
+                  {packet.playbooks?.length ? "3." : "2."} Verified Admissions Office Guidance
+                </h3>
+                <span className="text-[11px] text-stone-500">Primary .edu pages only</span>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {packet.ao_insights.map((ao) => (
+                  <div
+                    key={ao.insight_id}
+                    className="rounded-2xl border border-stone-200 bg-white p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span className="text-xs font-bold text-stone-900">{ao.school}</span>
+                        <AidBadge note={ao.intl_aid_note} />
+                      </div>
+                      <p className="text-xs text-stone-700 leading-relaxed">{ao.claim_summary}</p>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-stone-500 pt-2 border-t border-stone-100">
+                      <span>Cycle {ao.cycle_year}</span>
+                      <a
+                        href={ao.original_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline"
+                      >
+                        Official Source <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Section D: Craft Rules (Q3a — Verified & Founder-Approved Only) */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider">
+                  {packet.playbooks?.length ? "4." : "3."} Craft Rules to Keep Beside You
+                </h3>
+                <span className="text-[11px] text-stone-500">Strunk 1918 (PD) & Erudite Craft</span>
+              </div>
+              <div className="space-y-3">
+                {packet.craft_rules.map((rule) => (
+                  <div
+                    key={rule.rule_id}
+                    className="rounded-2xl border border-stone-200 bg-white p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-emerald-800 shrink-0" />
+                        <h4 className="text-sm font-bold text-stone-950">{rule.rule_name}</h4>
+                      </div>
+                      <span className="text-[11px] text-stone-500">
+                        {rule.source_book} · {rule.section_ref}
+                      </span>
+                    </div>
+                    <p className="text-xs text-stone-700">{rule.rule_principle}</p>
+                    <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                      <div className="rounded-xl bg-rose-50/70 border border-rose-100 p-3">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-rose-800 mb-1">
+                          Cut This
+                        </span>
+                        <p className="text-stone-700">{rule.bad_example}</p>
+                      </div>
+                      <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 p-3">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-900 mb-1">
+                          Write Like This
+                        </span>
+                        <p className="text-stone-800">{rule.good_example}</p>
+                      </div>
+                    </div>
+                    <p className="text-xs font-medium text-stone-900 bg-stone-50 rounded-lg px-3 py-2 border border-stone-100">
+                      <span className="text-emerald-800 font-semibold">Self-Check: </span>
+                      {rule.diagnostic_question}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Next Step Banner -> Planner + Paid Package */}
+            <section className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h4 className="text-sm font-bold text-stone-950">Ready to map your own story?</h4>
+                <p className="text-xs text-stone-600 mt-0.5">
+                  Bring 2–3 real moments to the Outline Planner, or request 1-on-1 line coaching.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("planner")}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-900 text-white text-xs font-semibold hover:bg-emerald-950"
+                >
+                  Open Outline Planner <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLeadStatus({ state: "idle", message: "" });
+                    setLeadModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-stone-100 text-stone-900 text-xs font-semibold hover:bg-stone-200"
+                >
+                  Book 1-on-1 Package
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ================================================================= */}
+        {/* TAB 2: ANGLE & OUTLINE PLANNER (WITH HARD SAFETY GUARDS)          */}
+        {/* ================================================================= */}
+        {activeTab === "planner" && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-stone-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-stone-950">
+                  Stage 1 Angle & Outline Planner
+                </h2>
+                <p className="text-xs text-stone-600 mt-0.5">
+                  Hard-gated: blocks ghostwriting, blocks false admission promises, and flags
+                  ineligible U.S.-only programs (QuestBridge, Scholastic, YoungArts).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setPlannerMessages([
+                    {
+                      role: "assistant",
+                      gate: "COACHING_OK",
+                      disqualified: [],
+                      content:
+                        "Tell me 2–3 real moments from your life (a setback, a project, a family routine, or a question you could not stop thinking about). I will help you choose an angle and map a 5-beat outline—never ghostwrite your draft.",
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1.5 text-xs text-stone-600 hover:text-stone-900 px-2.5 py-1.5 rounded-lg border border-stone-200"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Reset
+              </button>
+            </div>
+
+            {/* Smoke-test prompt chips */}
+            <div className="flex flex-wrap gap-1.5">
+              {plannerPresets.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => handlePlannerSubmit(p.text)}
+                  className="text-[11px] font-medium px-3 py-1.5 rounded-xl bg-white border border-stone-200 hover:border-emerald-700 hover:text-emerald-900 text-stone-700 transition-colors"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Chat Feed */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-4 space-y-4 min-h-[360px]">
+              {plannerMessages.map((m, idx) => (
+                <div
+                  key={idx}
+                  className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
+                >
+                  {m.role === "assistant" && m.disqualified && m.disqualified.length > 0 && (
+                    <div className="w-full mb-2 space-y-2">
+                      {m.disqualified.map((d) => (
+                        <div
+                          key={d.program_id}
+                          className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs"
+                        >
+                          <div className="flex items-center gap-2 font-bold text-amber-950 mb-1">
+                            <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+                            Eligibility Alert: {d.name}
+                          </div>
+                          <p className="text-amber-900 font-medium mb-1">{d.eligibility_rule}</p>
+                          <p className="text-stone-700 mb-2">{d.redirect_advice}</p>
+                          <a
+                            href={d.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-amber-900 underline"
+                          >
+                            Verify Official Eligibility Page <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div
+                    className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed whitespace-pre-line ${
+                      m.role === "user"
+                        ? "bg-stone-900 text-white"
+                        : "bg-stone-50 border border-stone-200 text-stone-800"
+                    }`}
+                  >
+                    {m.content}
+                  </div>
+
+                  {m.role === "assistant" && m.gate && (
+                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono text-stone-500 px-1">
+                      {m.gate === "COACHING_OK" ? (
+                        <CheckCircle2 className="w-3 h-3 text-emerald-700" />
+                      ) : (
+                        <Scale className="w-3 h-3 text-amber-700" />
+                      )}
+                      gate: {m.gate}
+                    </span>
+                  )}
+                </div>
+              ))}
+
+              {plannerLoading && (
+                <div className="text-xs text-stone-500 animate-pulse">
+                  Checking guards and structuring your outline...
+                </div>
+              )}
+            </div>
+
+            {/* Composer */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handlePlannerSubmit();
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={plannerInput}
+                onChange={(e) => setPlannerInput(e.target.value)}
+                placeholder="Share 2–3 real moments, or ask about an essay program..."
+                className="flex-1 rounded-xl border border-stone-300 bg-white px-4 py-3 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-800"
+              />
+              <button
+                type="submit"
+                disabled={plannerLoading || !plannerInput.trim()}
+                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-950 disabled:opacity-50 text-white text-xs font-semibold"
+              >
+                <Send className="w-4 h-4" />
+                <span className="hidden sm:inline">Send</span>
+              </button>
+            </form>
+          </div>
+        )}
+      </main>
+
+      {/* ================================================================= */}
+      {/* 1-ON-1 PACKAGE INQUIRY MODAL (/api/leads)                         */}
+      {/* ================================================================= */}
+      {leadModalOpen && (
+        <div className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-stone-200 max-w-md w-full p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-base font-bold text-stone-950">
+                  Request a 1-on-1 Essay Package
+                </h3>
+                <p className="text-xs text-stone-600 mt-0.5">
+                  Need line-by-line draft feedback or personal story coaching? Leave your contact
+                  and curriculum.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLeadModalOpen(false)}
+                className="p-1 text-stone-500 hover:text-stone-900 rounded-lg"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {leadStatus.state === "success" ? (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-900 space-y-3">
+                <div className="flex items-center gap-2 font-bold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                  Inquiry Submitted
+                </div>
+                <p>{leadStatus.message}</p>
+                <button
+                  type="button"
+                  onClick={() => setLeadModalOpen(false)}
+                  className="px-4 py-2 rounded-lg bg-emerald-900 text-white font-semibold"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleLeadSubmit} className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">Student Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={leadForm.name}
+                    onChange={(e) => setLeadForm({ ...leadForm, name: e.target.value })}
+                    placeholder="e.g., Rahman"
+                    className="w-full rounded-xl border border-stone-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">
+                    WhatsApp Number or Email
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={leadForm.contact}
+                    onChange={(e) => setLeadForm({ ...leadForm, contact: e.target.value })}
+                    placeholder="e.g., +880 1XXX-XXXXXX or email"
+                    className="w-full rounded-xl border border-stone-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">Curriculum</label>
+                  <select
+                    value={leadForm.curriculum}
+                    onChange={(e) => setLeadForm({ ...leadForm, curriculum: e.target.value })}
+                    className="w-full rounded-xl border border-stone-300 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                  >
+                    <option value="O/A Level">O/A Level</option>
+                    <option value="SSC/HSC (English Version)">SSC/HSC (English Version)</option>
+                    <option value="SSC/HSC (Bangla Medium)">SSC/HSC (Bangla Medium)</option>
+                    <option value="IB / Other">IB / Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">
+                    What do you need help with? (optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={leadForm.notes}
+                    onChange={(e) => setLeadForm({ ...leadForm, notes: e.target.value })}
+                    placeholder="Target cycle, Common App personal statement, or supplements..."
+                    className="w-full rounded-xl border border-stone-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                  />
+                </div>
+
+                {leadStatus.state === "error" && (
+                  <p className="text-rose-700 font-medium">{leadStatus.message}</p>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setLeadModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-stone-200 text-stone-700 font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={leadStatus.state === "submitting"}
+                    className="px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-950 text-white font-semibold disabled:opacity-60"
+                  >
+                    {leadStatus.state === "submitting" ? "Sending..." : "Request Package"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

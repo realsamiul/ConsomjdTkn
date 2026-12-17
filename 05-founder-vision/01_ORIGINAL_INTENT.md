@@ -1,0 +1,13 @@
+# Original intent: an essay-advising system with practical depth
+
+**Status:** historical reconstruction, not a current implementation contract. See [sources and status](03_SOURCES_AND_STATUS.md).
+
+The initial ambition was an educational advisor for applicants, initially including Bangladeshi and other South/Southeast Asian students and intended to extend globally. It was to help students find authentic essay material, make sense of their choices, understand their writing and improve it—not merely generate a generic essay for them. The founder wanted the value of the research and source material to show up in the practical interaction, and hoped to build a useful working skeleton quickly.
+
+One early route was to gather admissions sources and the founder's essay/craft books; classify, map and connect their structural features and craft principles; then return personalized packets of examples, reader insights and guidance. The draft described source rights, a local/private book zone, structured maps, a SQL-backed knowledge base and a future advising interface. That architecture is evidence of what was attempted, including the agents' suggestions, not proof each detail was a personally authored founder requirement or a correct solution. [Early execution-prompt conversation](../EssaysGrammarCounselorBooks/Any%20improvements%20_%20ERUDITE%20ESSAYS%20%E2%80%94%20DEEPSEEK%20V4.1%20MAX%20CLI%20EX.md), especially the founder's original request and pasted prompt.
+
+A broader aspiration runs through the material: distinctive counsel grounded in the student's actual experience and the effect of their writing on a reader. Bangladesh and constrained backgrounds were not to be treated as decoration or a checklist. The user wanted an advisor able to recognize value without demanding expensive activities or a manufactured hardship story. These are readings of the combined history, not a claim that each phrase was originally specified as a formal requirement. See the [foundations](../03-project-foundations/01_KNOWLEDGE_ARCHITECTURE.md) and [chronicle](../04-first-attempt/04_chronicle/01_CHRONOLOGY.md).
+
+## What became confusing
+
+Large volumes of manual parsing, structural labels, database rules and multiple rounds of model-generated corrections started to dominate the work. The founder later observed that incidental assumptions could be promoted into mandatory constraints as models handed work to one another. The historical sources also report concrete data, evaluation and engineering problems; it would be too strong to claim every failure had the same cause or a single model caused them all. See [reported failures](../04-first-attempt/04_chronicle/02_FAILURES_AND_CORRECTIONS.md).
